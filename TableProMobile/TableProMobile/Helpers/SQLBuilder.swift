@@ -84,12 +84,22 @@ nonisolated enum SQLBuilder {
         values: [String?]
     ) -> String {
         let qualifiedTable = qualifiedIdentifier(table: table, schema: schema, for: type)
+        guard !columns.isEmpty else { return defaultRowInsert(table: qualifiedTable, for: type) }
         let cols = columns.map { quoteIdentifier($0, for: type) }.joined(separator: ", ")
         let vals = values.map { val in
             if let val { return "'\(driver.escapeStringLiteral(val))'" }
             return "NULL"
         }.joined(separator: ", ")
         return "INSERT INTO \(qualifiedTable) (\(cols)) VALUES (\(vals))"
+    }
+
+    static func defaultRowInsert(table: String, for type: DatabaseType) -> String {
+        switch type {
+        case .mysql, .mariadb:
+            return "INSERT INTO \(table) () VALUES ()"
+        default:
+            return "INSERT INTO \(table) DEFAULT VALUES"
+        }
     }
 
     static func qualifiedIdentifier(table: String, schema: String?, for type: DatabaseType) -> String {
