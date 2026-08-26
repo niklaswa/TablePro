@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Kafka driver plugin: topics in the grid, consumer group lag, and KafkaQL for seeking and producing. (#2419)
 
+### Fixed
+
+- iOS: a column with a database default could only be inserted as an empty string or NULL.
+
 ## [0.68.1] - 2026-08-26
 
 ### Changed

@@ -60,6 +60,8 @@ Page a table at 50, 100, 200, or 500 rows, jump to a page number, sort by a colu
 
 Tap a row to open it full screen, page between rows, edit values, toggle one to `NULL`, and save. Inserting and deleting rows, and truncating or dropping a table, are here too. Editing needs a primary key.
 
+On insert, a field on **DEFAULT** is left out of the statement and the database fills the column in. Tap the badge off to type a value, or pick **NULL**. Columns that take neither badge have no default and no null, so they need a value.
+
 ### Querying
 
 The editor highlights SQL, runs a statement, and stops one mid-flight. Results copy or export as JSON, CSV, or SQL `INSERT`. A running query appears in a Live Activity on the lock screen and Dynamic Island; **Settings > Privacy** hides the SQL text there.

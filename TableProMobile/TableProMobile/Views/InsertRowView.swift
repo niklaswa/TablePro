@@ -13,7 +13,7 @@ struct InsertRowView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var values: [String]
-    @State private var isNullFlags: [Bool]
+    @State private var modes: [InsertFieldMode]
 
     init(
         table: TableInfo,
@@ -30,9 +30,7 @@ struct InsertRowView: View {
         self.safeModeLevel = safeModeLevel
         self.onInserted = onInserted
         _values = State(initialValue: Array(repeating: "", count: columnDetails.count))
-        _isNullFlags = State(initialValue: columnDetails.map { col in
-            col.isPrimaryKey && col.typeName.uppercased().contains("INT")
-        })
+        _modes = State(initialValue: InsertFieldPlanner.initialModes(for: columnDetails))
     }
     @State private var isSaving = false
     @State private var operationError: AppError?
@@ -48,12 +46,20 @@ struct InsertRowView: View {
                 ForEach(Array(columnDetails.enumerated()), id: \.offset) { index, column in
                     Section {
                         HStack {
-                            if isNullFlags[safe: index] == true {
-                                Text("NULL")
+                            switch mode(at: index) {
+                            case .databaseDefault:
+                                Text(verbatim: "DEFAULT")
                                     .font(.body)
                                     .foregroundStyle(.secondary)
                                     .italic()
-                            } else {
+                                    .onTapGesture { select(.literal, at: index) }
+                            case .null:
+                                Text(verbatim: "NULL")
+                                    .font(.body)
+                                    .foregroundStyle(.secondary)
+                                    .italic()
+                                    .onTapGesture { select(.literal, at: index) }
+                            case .literal:
                                 TextField(text: binding(for: index), prompt: placeholder(for: column)) {
                                     Text(verbatim: column.name)
                                 }
@@ -65,22 +71,23 @@ struct InsertRowView: View {
 
                             Spacer()
 
-                            Button {
-                                guard index < isNullFlags.count else { return }
-                                isNullFlags[index].toggle()
-                                if isNullFlags[index], index < values.count {
-                                    values[index] = ""
+                            if InsertFieldPlanner.supportsDatabaseDefault(column) {
+                                ValueModePill(
+                                    title: "DEFAULT",
+                                    isSelected: mode(at: index) == .databaseDefault
+                                ) {
+                                    select(.databaseDefault, at: index)
                                 }
-                            } label: {
-                                Text("NULL")
-                                    .font(.caption2)
-                                    .foregroundStyle(isNullFlags[safe: index] == true ? .white : .secondary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(isNullFlags[safe: index] == true ? Color.accentColor : Color(.systemFill))
-                                    .clipShape(Capsule())
                             }
-                            .buttonStyle(.plain)
+
+                            if column.isNullable {
+                                ValueModePill(
+                                    title: "NULL",
+                                    isSelected: mode(at: index) == .null
+                                ) {
+                                    select(.null, at: index)
+                                }
+                            }
                         }
                     } header: {
                         HStack(spacing: 6) {
@@ -93,7 +100,7 @@ struct InsertRowView: View {
 
                             if column.isPrimaryKey {
                                 Group {
-                                    if isAutoIncrement(column) {
+                                    if InsertFieldPlanner.isAutoIncrement(column) {
                                         Text("auto-increment")
                                     } else {
                                         Text("primary key")
@@ -153,6 +160,18 @@ struct InsertRowView: View {
         }
     }
 
+    private func mode(at index: Int) -> InsertFieldMode {
+        modes[safe: index] ?? .literal
+    }
+
+    private func select(_ mode: InsertFieldMode, at index: Int) {
+        guard index < modes.count else { return }
+        modes[index] = modes[index] == mode ? .literal : mode
+        if modes[index] != .literal, index < values.count {
+            values[index] = ""
+        }
+    }
+
     private func binding(for index: Int) -> Binding<String> {
         Binding<String>(
             get: { values[safe: index] ?? "" },
@@ -167,10 +186,6 @@ struct InsertRowView: View {
         if column.isPrimaryKey { return Text("Auto") }
         if let defaultValue = column.defaultValue { return Text("Default: \(defaultValue)") }
         return Text(verbatim: column.typeName)
-    }
-
-    private func isAutoIncrement(_ column: ColumnInfo) -> Bool {
-        column.isPrimaryKey && column.typeName.uppercased().contains("INT")
     }
 
     private func keyboardType(for column: ColumnInfo) -> UIKeyboardType {
@@ -206,32 +221,14 @@ struct InsertRowView: View {
     }
 
     private func buildInsertSQL(driver: any DatabaseDriver) -> String {
-        var insertColumns: [String] = []
-        var insertValues: [String?] = []
-
-        for (index, column) in columnDetails.enumerated() {
-            let isNull = isNullFlags[safe: index] == true
-            let text = values[safe: index] ?? ""
-
-            if column.isPrimaryKey && (isNull || text.isEmpty) {
-                continue
-            }
-
-            insertColumns.append(column.name)
-            if isNull {
-                insertValues.append(nil)
-            } else {
-                insertValues.append(text)
-            }
-        }
-
-        return SQLBuilder.buildInsert(
+        InsertFieldPlanner.statement(
             table: table.name,
             schema: nil,
             type: databaseType,
             driver: driver,
-            columns: insertColumns,
-            values: insertValues
+            columns: columnDetails,
+            modes: modes,
+            texts: values
         )
     }
 
