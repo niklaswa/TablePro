@@ -3,4 +3,5 @@ enum ConnectedTab: String, CaseIterable, Sendable {
     case query
     case history
     case info
+    case search
 }

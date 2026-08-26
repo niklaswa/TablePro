@@ -112,6 +112,10 @@ struct ConnectedView: View {
                     ConnectionInfoView()
                         .environment(coordinator)
                 }
+                Tab(value: .search, role: .search) {
+                    TableSearchView()
+                        .environment(coordinator)
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { connectionToolbar(coordinator) }
@@ -136,6 +140,10 @@ struct ConnectedView: View {
             Button("") { coordinator.selectedTab = .info }
                 .keyboardShortcut("4", modifiers: .command)
                 .accessibilityLabel(Text("Info"))
+                .hidden()
+            Button("") { coordinator.selectedTab = .search }
+                .keyboardShortcut("f", modifiers: .command)
+                .accessibilityLabel(Text("Search tables"))
                 .hidden()
         }
         .overlay(alignment: .top) {

@@ -5,12 +5,12 @@ import TableProModels
 struct TableListView: View {
     @Environment(ConnectionCoordinator.self) private var coordinator
 
+    var searchText: String = ""
+
     private var connection: DatabaseConnection { coordinator.connection }
     private var tables: [TableInfo] { coordinator.tables }
     private var session: ConnectionSession? { coordinator.session }
 
-    @SceneStorage("tableList.searchText") private var searchText = ""
-    @FocusState private var searchFocused: Bool
     @State private var tableToTruncate: TableInfo?
     @State private var tableToDrop: TableInfo?
     @State private var errorMessage = ""
@@ -31,29 +31,16 @@ struct TableListView: View {
     }
 
     private var filteredTables: [TableInfo] {
-        let filtered = searchText.isEmpty ? tables : tables.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText)
-        }
-        return filtered
+        TableListFilter.matching(tables, query: searchText)
     }
 
-    private var tableSections: [(String, [TableInfo])] {
-        let tableItems = filteredTables.filter { $0.type == .table || $0.type == .systemTable }
-        let viewItems = filteredTables.filter { $0.type == .view || $0.type == .materializedView }
-
-        var sections: [(String, [TableInfo])] = []
-        if !tableItems.isEmpty {
-            sections.append(("Tables", tableItems))
-        }
-        if !viewItems.isEmpty {
-            sections.append(("Views", viewItems))
-        }
-        return sections
+    private var tableSections: [(title: String, items: [TableInfo])] {
+        TableListFilter.sections(for: filteredTables)
     }
 
     var body: some View {
         List {
-            ForEach(tableSections, id: \.0) { sectionTitle, items in
+            ForEach(tableSections, id: \.title) { sectionTitle, items in
                 Section {
                     ForEach(items) { table in
                         NavigationLink(value: table) {
@@ -87,7 +74,7 @@ struct TableListView: View {
                     }
                 } header: {
                     HStack {
-                        Text(sectionTitle)
+                        Text(verbatim: sectionTitle)
                         Spacer()
                         Text("\(items.count)")
                             .font(.caption)
@@ -97,20 +84,11 @@ struct TableListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $searchText, prompt: "Search tables")
-        .searchFocused($searchFocused)
-        .textInputAutocapitalization(.never)
         .refreshable {
             await coordinator.refreshTables()
         }
         .onAppear {
             coordinator.navigateToPendingTable()
-        }
-        .background {
-            Button("") { searchFocused = true }
-                .keyboardShortcut("f", modifiers: .command)
-                .accessibilityLabel(Text("Focus search"))
-                .hidden()
         }
         .overlay {
             if tables.isEmpty {
