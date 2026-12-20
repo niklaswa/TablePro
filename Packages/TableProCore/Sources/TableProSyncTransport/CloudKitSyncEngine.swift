@@ -33,7 +33,7 @@ public actor CloudKitSyncEngine {
         guard let task = SecTaskCreateFromSelf(nil) else { return false }
         return SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-services" as CFString, nil) != nil
         #else
-        return true
+        return false
         #endif
     }
 
